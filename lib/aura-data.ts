@@ -1,0 +1,159 @@
+export type FilterId =
+  | "all"
+  | "routine"
+  | "manga"
+  | "anime"
+  | "social"
+
+export const filters: { id: FilterId; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "routine", label: "Routine" },
+  { id: "manga", label: "Manga Shelf" },
+  { id: "anime", label: "Anime Stream" },
+  { id: "social", label: "Special Interests" },
+]
+
+export type CompanionCard = {
+  kind: "companion"
+  id: string
+  name: string
+  role: string
+  description: string
+  image: string
+  tags: { icon: "clock" | "book" | "sparkles" | "heart"; label: string }[]
+  categories: FilterId[]
+  /** taller card height tier for the masonry feel */
+  span: "short" | "tall"
+}
+
+export type TrackerCard = {
+  kind: "tracker"
+  id: string
+  title: string
+  cover?: string
+  unit: string
+  current: number
+  total: number
+  xpPerLog: number
+  checklist: { label: string; done: boolean }[]
+  metaTags?: string[]
+  categories: FilterId[]
+}
+
+export type NodeCard = {
+  kind: "node"
+  id: string
+  name: string
+  image: string
+  quote: string
+  categories: FilterId[]
+}
+
+export type AuraCard = CompanionCard | TrackerCard | NodeCard
+
+export const userProfile = {
+  rank: "Otaku · Level 14",
+  xp: 1500,
+  xpToNext: 2400,
+}
+
+export const cards: AuraCard[] = [
+  {
+    kind: "companion",
+    id: "elara",
+    name: "Elara",
+    role: "Lore Master",
+    description: "Tracks your mecha-genre hyperfixation and surfaces new matches.",
+    image: "/companions/elara.png",
+    tags: [
+      { icon: "book", label: "Lore" },
+      { icon: "sparkles", label: "Matches" },
+    ],
+    categories: ["all", "manga", "social"],
+    span: "tall",
+  },
+  {
+    kind: "node",
+    id: "elara-node",
+    name: "Elara",
+    image: "/companions/elara.png",
+    quote: "I found 3 new data matches for your mecha-genre hyperfixation today.",
+    categories: ["all", "social"],
+  },
+  {
+    kind: "tracker",
+    id: "mecha-shelf",
+    title: "Manga Collector Shelf",
+    cover: "/manga/mecha-cover.png",
+    unit: "Volumes collected",
+    current: 42,
+    total: 150,
+    xpPerLog: 15,
+    checklist: [
+      { label: "Log Vol. 41 — arrived", done: true },
+      { label: "Log Vol. 42 — arrived", done: true },
+      { label: "Pre-order Vol. 43", done: false },
+    ],
+    metaTags: ["Mecha", "Slow-burn"],
+    categories: ["all", "manga"],
+  },
+  {
+    kind: "companion",
+    id: "kai",
+    name: "Kai",
+    role: "Somatic Assistant",
+    description: "Gentle alarms and grounding check-ins paced to your energy.",
+    image: "/companions/kai.png",
+    tags: [
+      { icon: "clock", label: "Alarms" },
+      { icon: "heart", label: "Grounding" },
+    ],
+    categories: ["all", "routine"],
+    span: "short",
+  },
+  {
+    kind: "tracker",
+    id: "anime-watch",
+    title: "Anime Watchlist Tracker",
+    unit: "Episodes watched",
+    current: 8,
+    total: 24,
+    xpPerLog: 10,
+    checklist: [
+      { label: "Ep. 07 — watched", done: true },
+      { label: "Ep. 08 — watched", done: true },
+      { label: "Ep. 09 — up next", done: false },
+      { label: "Ep. 10", done: false },
+    ],
+    metaTags: ["Low-Stimulation Voice", "No Flash Triggers"],
+    categories: ["all", "anime"],
+  },
+  {
+    kind: "companion",
+    id: "nova",
+    name: "Nova",
+    role: "Social Buffer",
+    description: "Drafts replies and rehearses conversations at your pace.",
+    image: "/companions/nova.png",
+    tags: [
+      { icon: "heart", label: "Social" },
+      { icon: "sparkles", label: "Scripts" },
+    ],
+    categories: ["all", "social"],
+    span: "short",
+  },
+  {
+    kind: "companion",
+    id: "orion",
+    name: "Orion",
+    role: "Info-Dump Archivist",
+    description: "Holds the full library of every special interest you've shared.",
+    image: "/companions/orion.png",
+    tags: [
+      { icon: "book", label: "Archive" },
+      { icon: "clock", label: "Recall" },
+    ],
+    categories: ["all", "manga", "social"],
+    span: "tall",
+  },
+]

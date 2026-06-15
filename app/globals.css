@@ -1,0 +1,167 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-geist-sans), 'Geist Fallback';
+  --font-sans: var(--font-geist-sans), 'Geist Fallback';
+  --font-mono: var(--font-geist-mono), 'Geist Mono Fallback';
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Aura brand tokens */
+  --color-amethyst: var(--amethyst);
+  --color-amethyst-deep: var(--amethyst-deep);
+  --color-silver: var(--silver);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+}
+
+:root {
+  color-scheme: dark;
+
+  /* OLED-safe deep black canvas */
+  --background: #07040d;
+  --foreground: #f0f0f0;
+
+  /* Glassmorphic card base: semi-transparent dark purple */
+  --card: #140a22;
+  --card-foreground: #f0f0f0;
+  --popover: #120a1e;
+  --popover-foreground: #f0f0f0;
+
+  /* Muted dark purple primary accent */
+  --primary: #5d3a9b;
+  --primary-foreground: #f5f2ff;
+
+  /* Deep amethyst secondary */
+  --secondary: #1a1025;
+  --secondary-foreground: #e8e3f2;
+
+  --muted: #15101f;
+  --muted-foreground: #9a93a8;
+
+  --accent: #3a225d;
+  --accent-foreground: #f0f0f0;
+
+  --destructive: #b04a6a;
+
+  --border: rgba(176, 38, 255, 0.16);
+  --input: rgba(176, 38, 255, 0.18);
+  --ring: #5d3a9b;
+
+  --amethyst: #5d3a9b;
+  --amethyst-deep: #3a225d;
+  --silver: #c0c0c0;
+
+  --radius: 0.9rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply bg-background font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@layer utilities {
+  /* Glassmorphic surface used by Aura cards & header */
+  .aura-glass {
+    background: linear-gradient(
+      160deg,
+      rgba(25, 13, 45, 0.72) 0%,
+      rgba(10, 5, 18, 0.82) 100%
+    );
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(176, 38, 255, 0.14);
+  }
+
+  /* Subtle neon-white letter tracking for headers */
+  .aura-track {
+    letter-spacing: 0.06em;
+  }
+  .aura-track-tight {
+    letter-spacing: 0.05em;
+  }
+
+  /* Faint scanline / holographic texture for long-press / selected state */
+  .aura-scanlines {
+    position: relative;
+  }
+  .aura-scanlines::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgba(176, 38, 255, 0.14) 0px,
+      rgba(176, 38, 255, 0.14) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+    box-shadow: inset 0 0 0 1px rgba(176, 38, 255, 0.45);
+    opacity: 0.9;
+    animation: aura-scan 2.4s linear infinite;
+  }
+
+  @keyframes aura-scan {
+    0% {
+      background-position-y: 0;
+    }
+    100% {
+      background-position-y: 4px;
+    }
+  }
+
+  /* Soft delayed scaling pulse on tap */
+  .aura-pulse {
+    animation: aura-pulse 0.5s ease-out;
+  }
+  @keyframes aura-pulse {
+    0% {
+      transform: scale(1);
+    }
+    45% {
+      transform: scale(0.975);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  .aura-glow-text {
+    text-shadow: 0 0 14px rgba(176, 38, 255, 0.35);
+  }
+}
