@@ -39,6 +39,8 @@ export const viewport: Viewport = {
   themeColor: '#07040d',
 }
 
+import { AlarmManager } from '@/components/aura/alarm-manager'
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -51,6 +53,7 @@ export default function RootLayout({
     >
       <body className="bg-background font-sans antialiased">
         <AuraStoreProvider>
+          <AlarmManager />
           {children}
         </AuraStoreProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}

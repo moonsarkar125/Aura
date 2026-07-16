@@ -1,5 +1,6 @@
 import { XpHeader } from "@/components/aura/xp-header"
 import { VaultGrid } from "@/components/aura/vault-grid"
+import { ProfileSetup } from "@/components/aura/profile-settings"
 
 export default function Page() {
   return (
@@ -14,6 +15,7 @@ export default function Page() {
         }}
       />
 
+      <ProfileSetup />
       <XpHeader />
 
       <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">

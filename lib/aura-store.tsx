@@ -19,6 +19,17 @@ import type {
 
 export type LayoutMode = "expanded" | "hud-ring"
 
+export type ProfileState = {
+  name: string
+  level: number
+  xp: number
+  xpToNext: number
+  rank: string
+  streak: number
+  lastActiveDate?: string
+  completedTasksCount: number
+}
+
 type AuraState = {
   characters: CustomCharacter[]
   spoons: number
@@ -28,6 +39,7 @@ type AuraState = {
   alarms: Alarm[]
   reminders: Reminder[]
   notes: Note[]
+  profile: ProfileState
 }
 
 type AuraStore = AuraState & {
@@ -45,6 +57,7 @@ type AuraStore = AuraState & {
   deleteDiaryEntry: (id: string) => void
   addAlarm: (alarm: Omit<Alarm, "id" | "active">) => void
   toggleAlarm: (id: string) => void
+  updateAlarm: (id: string, updated: Partial<Omit<Alarm, "id">>) => void
   deleteAlarm: (id: string) => void
   addReminder: (reminder: Omit<Reminder, "id" | "completed">) => void
   toggleReminder: (id: string) => void
@@ -52,11 +65,23 @@ type AuraStore = AuraState & {
   addNote: (note: Omit<Note, "id" | "updatedAt">) => void
   updateNote: (id: string, title: string, content: string) => void
   deleteNote: (id: string) => void
+  setProfileName: (name: string) => void
+  addXp: (amount: number) => void
 }
 
 const STORAGE_KEY = "aura.store.v1"
 
 const AuraContext = createContext<AuraStore | null>(null)
+
+const defaultProfile: ProfileState = {
+  name: "",
+  level: 1,
+  xp: 0,
+  xpToNext: 100,
+  rank: "Bronze",
+  streak: 0,
+  completedTasksCount: 0,
+}
 
 function readInitial(): AuraState {
   const fallback: AuraState = {
@@ -68,6 +93,7 @@ function readInitial(): AuraState {
     alarms: [],
     reminders: [],
     notes: [],
+    profile: defaultProfile,
   }
   if (typeof window === "undefined") return fallback
   try {
@@ -87,6 +113,9 @@ function readInitial(): AuraState {
       alarms: Array.isArray(parsed.alarms) ? parsed.alarms : [],
       reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
       notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+      profile: parsed.profile && typeof parsed.profile === "object"
+        ? { ...defaultProfile, ...(parsed.profile as any) }
+        : defaultProfile,
     }
   } catch {
     return fallback
@@ -115,6 +144,15 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
     alarms: [],
     reminders: [],
     notes: [],
+    profile: {
+      name: "",
+      level: 1,
+      xp: 0,
+      xpToNext: 100,
+      rank: "Bronze",
+      streak: 0,
+      completedTasksCount: 0,
+    },
   }))
   const [ready, setReady] = useState(false)
 
@@ -123,6 +161,42 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
     setState(readInitial())
     setReady(true)
   }, [])
+
+  // Daily streak check on load
+  useEffect(() => {
+    if (!ready) return
+    const todayStr = new Date().toDateString()
+    if (state.profile.lastActiveDate !== todayStr) {
+      setState((s) => {
+        const prevActive = s.profile.lastActiveDate
+        let newStreak = s.profile.streak
+
+        if (prevActive) {
+          const prevDate = new Date(prevActive)
+          const todayDate = new Date(todayStr)
+          const diffTime = Math.abs(todayDate.getTime() - prevDate.getTime())
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+
+          if (diffDays === 1) {
+            newStreak += 1
+          } else if (diffDays > 1) {
+            newStreak = 1
+          }
+        } else {
+          newStreak = 1
+        }
+
+        return {
+          ...s,
+          profile: {
+            ...s.profile,
+            streak: newStreak,
+            lastActiveDate: todayStr,
+          },
+        }
+      })
+    }
+  }, [ready, state.profile.lastActiveDate])
 
   // Persist on every change once hydrated.
   useEffect(() => {
@@ -260,6 +334,13 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
+  const updateAlarm = useCallback((id: string, updated: Partial<Omit<Alarm, "id">>) => {
+    setState((s) => ({
+      ...s,
+      alarms: s.alarms.map((a) => (a.id === id ? { ...a, ...updated } : a)),
+    }))
+  }, [])
+
   const deleteAlarm = useCallback((id: string) => {
     setState((s) => ({
       ...s,
@@ -323,6 +404,55 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
+  const setProfileName = useCallback((name: string) => {
+    setState((s) => ({
+      ...s,
+      profile: { ...s.profile, name },
+    }))
+  }, [])
+
+  const addXp = useCallback((amount: number) => {
+    setState((s) => {
+      let newXp = s.profile.xp + amount
+      let newLevel = s.profile.level
+      let newXpToNext = s.profile.xpToNext
+      let leveledUp = false
+
+      while (newXp >= newXpToNext) {
+        newXp -= newXpToNext
+        newLevel += 1
+        newXpToNext = Math.round(newXpToNext * 1.5)
+        leveledUp = true
+      }
+
+      if (leveledUp) {
+        if (typeof window !== "undefined") {
+          import("@/lib/sound-generator").then((mod) => {
+            mod.playLevelUpSound()
+          })
+        }
+      }
+
+      let newRank = "Bronze"
+      if (newLevel >= 80) newRank = "Mythic"
+      else if (newLevel >= 50) newRank = "Diamond"
+      else if (newLevel >= 25) newRank = "Gold"
+      else if (newLevel >= 10) newRank = "Silver"
+
+      return {
+        ...s,
+        profile: {
+          ...s.profile,
+          xp: newXp,
+          level: newLevel,
+          xpToNext: newXpToNext,
+          rank: newRank,
+          completedTasksCount: s.profile.completedTasksCount + 1,
+        },
+      }
+    })
+  }, [])
+
   const value = useMemo<AuraStore>(
     () => ({
       ...state,
@@ -340,6 +470,7 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
       deleteDiaryEntry,
       addAlarm,
       toggleAlarm,
+      updateAlarm,
       deleteAlarm,
       addReminder,
       toggleReminder,
@@ -347,6 +478,8 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
       addNote,
       updateNote,
       deleteNote,
+      setProfileName,
+      addXp,
     }),
     [
       state,
@@ -364,6 +497,7 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
       deleteDiaryEntry,
       addAlarm,
       toggleAlarm,
+      updateAlarm,
       deleteAlarm,
       addReminder,
       toggleReminder,
@@ -371,6 +505,8 @@ export function AuraStoreProvider({ children }: { children: React.ReactNode }) {
       addNote,
       updateNote,
       deleteNote,
+      setProfileName,
+      addXp,
     ],
   )
 

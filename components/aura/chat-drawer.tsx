@@ -14,10 +14,14 @@ import {
   ChevronRight,
   Battery,
   Coffee,
+  Edit2,
+  Download,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuraStore } from "@/lib/aura-store"
 import type { AuraCard, ChatMessage, DiaryEntry, Alarm, Reminder, Note } from "@/lib/aura-data"
+import { getSimulatedResponse } from "@/lib/chat-simulation"
+import { MarkdownViewer } from "./markdown-viewer"
 
 interface ChatDrawerProps {
   companion: AuraCard | null
@@ -31,6 +35,11 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
   const [isTyping, setIsTyping] = useState(false)
   const chatEndRef = useRef<HTMLDivElement>(null)
 
+  // Streaming state
+  const [streamingText, setStreamingText] = useState("")
+  const [isStreaming, setIsStreaming] = useState(false)
+  const streamIntervalRef = useRef<NodeJS.Timeout | null>(null)
+
   // Task form states
   const [diaryTitle, setDiaryTitle] = useState("")
   const [diaryContent, setDiaryContent] = useState("")
@@ -39,6 +48,7 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
   const [alarmTime, setAlarmTime] = useState("08:00")
   const [alarmLabel, setAlarmLabel] = useState("")
   const [alarmDays, setAlarmDays] = useState<string[]>(["Mon", "Tue", "Wed", "Thu", "Fri"])
+  const [editingAlarmId, setEditingAlarmId] = useState<string | null>(null)
 
   const [reminderText, setReminderText] = useState("")
   const [reminderTime, setReminderTime] = useState("")
@@ -56,6 +66,13 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
 
   // Reset tab and states when companion changes
   useEffect(() => {
+    if (streamIntervalRef.current) {
+      clearInterval(streamIntervalRef.current)
+    }
+    setStreamingText("")
+    setIsStreaming(false)
+    setIsTyping(false)
+
     if (companion) {
       setActiveTab("chat")
       setInputText("")
@@ -66,12 +83,20 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
         const timer = setTimeout(() => {
           let greeting = "Hello there! How can I help you today?"
           if (companion.kind === "companion") {
-            if (companion.id === "elara") {
+            if (companion.id === "aurora") {
+              greeting = "Greetings. Take a slow, grounding breath with me. Let's find your focus and keep things calm. How can I support you today?"
+            } else if (companion.id === "nova") {
+              greeting = "Hey! Let's get energized and crush those goals! What tasks are we conquering first today? Let's go!"
+            } else if (companion.id === "luna") {
+              greeting = "Hi hi! Positive vibes incoming! 🌸 Let's have a super happy and productive day together! How are you doing?"
+            } else if (companion.id === "aether") {
+              greeting = "Hello. Analytical systems online. Let's break down your tasks into clean, logical segments. What are we analyzing today?"
+            } else if (companion.id === "eclipse") {
+              greeting = "Greetings. The shadows hold the strategy. Let's map out your objectives with precision. What is our target today?"
+            } else if (companion.id === "elara") {
               greeting = "Hey there! Ready to dig into some mecha genres and log your latest volumes?"
             } else if (companion.id === "kai") {
               greeting = "Hello. Take a deep breath. Let's check in on your energy. How are you feeling?"
-            } else if (companion.id === "nova") {
-              greeting = "Hey! Need to rehearse a conversation or draft a reply? I'm here to practice with you."
             } else if (companion.id === "orion") {
               greeting = "Greetings. The archive is open. What special interests are we documenting today?"
             } else {
@@ -86,7 +111,7 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
         return () => clearTimeout(timer)
       }
     }
-  }, [companion])
+  }, [companion, store.messages, store.characters])
 
   if (!companion) return null
 
@@ -99,50 +124,57 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
   const companionReminders = store.reminders.filter((r) => r.characterId === companion.id)
   const companionNotes = store.notes.filter((n) => n.characterId === companion.id)
 
+  const handleExportChat = () => {
+    if (!messages.length) return
+    const exportText = messages
+      .map((m) => `[${new Date(m.timestamp).toLocaleString()}] ${m.sender === "user" ? "You" : companion.name}: ${m.text}`)
+      .join("\n\n")
+    const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `aura-chat-${companion.name.toLowerCase()}-${Date.now()}.txt`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const handleSendMessage = () => {
     if (!inputText.trim()) return
+    if (isStreaming || isTyping) return // prevent double submission while active
     const userText = inputText.trim()
+    
+    // Add user message to store
     store.addMessage(companion.id, { sender: "user", text: userText })
     setInputText("")
     setIsTyping(true)
 
-    // Simulate reply
+    // Simulate reply delay (realistic thinking latency)
     setTimeout(() => {
-      let replyText = "I've recorded that in my databanks."
-      const lower = userText.toLowerCase()
+      setIsTyping(false)
+      setIsStreaming(true)
 
-      if (companion.kind === "companion") {
-        if (companion.id === "elara") {
-          if (lower.includes("manga") || lower.includes("volume") || lower.includes("shelf")) {
-            replyText = "Awesome! I've updated my tracking matching rules. Let's make sure you update the Manga Collector Shelf tracker too."
-          } else {
-            replyText = "Fascinating mecha data match. I've archived this in our lore database. What's next?"
-          }
-        } else if (companion.id === "kai") {
-          if (lower.includes("tired") || lower.includes("exhausted") || lower.includes("spoon") || store.spoons <= 2) {
-            replyText = "I hear you. Your energy is low. I highly recommend closing your screens for 10 minutes. I can set a gentle alarm for you."
-          } else {
-            replyText = "Remember to keep your breathing steady. Let's pace ourselves. I'm here to keep things calm."
-          }
-        } else if (companion.id === "nova") {
-          if (lower.includes("draft") || lower.includes("reply") || lower.includes("text")) {
-            replyText = "Here is a gentle draft reply: 'Thanks for reaching out! I'd love to chat, but I need some downtime today. Can I get back to you tomorrow?' Let me know if you want to tweak it."
-          } else {
-            replyText = "Socializing takes energy. Let's script it out step-by-step so you feel comfortable."
-          }
-        } else if (companion.id === "orion") {
-          replyText = "Information cataloged successfully. Added to your permanent hyperfixation repository."
-        } else {
-          // Custom Character logic
-          const custom = store.characters.find((c) => c.id === companion.id)
-          if (custom) {
-            replyText = `[${custom.name}]: I'm here to assist with your ${custom.useCase} task. Let me know what you want to record.`
-          }
-        }
+      const replyText = getSimulatedResponse(companion.id, userText, messages)
+      const words = replyText.split(" ")
+      let currentWordIndex = 0
+      setStreamingText("")
+
+      if (streamIntervalRef.current) {
+        clearInterval(streamIntervalRef.current)
       }
 
-      store.addMessage(companion.id, { sender: "companion", text: replyText })
-      setIsTyping(false)
+      streamIntervalRef.current = setInterval(() => {
+        if (currentWordIndex >= words.length) {
+          if (streamIntervalRef.current) {
+            clearInterval(streamIntervalRef.current)
+          }
+          setIsStreaming(false)
+          store.addMessage(companion.id, { sender: "companion", text: replyText })
+          setStreamingText("")
+        } else {
+          setStreamingText((prev) => prev + (currentWordIndex === 0 ? "" : " ") + words[currentWordIndex])
+          currentWordIndex++
+        }
+      }, 30) // 30ms per word for a fast, responsive streaming feel
     }, 1000)
   }
 
@@ -168,17 +200,30 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
   const handleAddAlarm = (e: React.FormEvent) => {
     e.preventDefault()
     if (!alarmTime) return
-    store.addAlarm({
-      characterId: companion.id,
-      time: alarmTime,
-      label: alarmLabel || "Gentle Awakening",
-      days: alarmDays,
-    })
+    if (editingAlarmId) {
+      store.updateAlarm(editingAlarmId, {
+        time: alarmTime,
+        label: alarmLabel || "Gentle Awakening",
+        days: alarmDays,
+      })
+      setEditingAlarmId(null)
+      store.addMessage(companion.id, {
+        sender: "companion",
+        text: `⏰ Updated somatic alarm to ${alarmTime} on ${alarmDays.join(", ")}.`,
+      })
+    } else {
+      store.addAlarm({
+        characterId: companion.id,
+        time: alarmTime,
+        label: alarmLabel || "Gentle Awakening",
+        days: alarmDays,
+      })
+      store.addMessage(companion.id, {
+        sender: "companion",
+        text: `⏰ Set an alarm for ${alarmTime} on ${alarmDays.join(", ")}.`,
+      })
+    }
     setAlarmLabel("")
-    store.addMessage(companion.id, {
-      sender: "companion",
-      text: `⏰ Set an alarm for ${alarmTime} on ${alarmDays.join(", ")}.`,
-    })
   }
 
   const handleAddReminder = (e: React.FormEvent) => {
@@ -310,6 +355,35 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
         {/* Chat tab */}
         {activeTab === "chat" && (
           <div className="flex flex-col h-full">
+            {/* Control header bar */}
+            <div className="flex items-center justify-between pb-2 border-b border-border/40 mb-2">
+              <span className="text-[9px] text-muted-foreground uppercase font-mono tracking-wider">
+                Companion Stream Sync
+              </span>
+              <div className="flex items-center gap-1.5">
+                {messages.length > 0 && (
+                  <>
+                    <button
+                      onClick={handleExportChat}
+                      className="flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-secondary/30 text-[9px] text-silver hover:bg-secondary/70 hover:text-foreground transition-all cursor-pointer"
+                      title="Export Chat history"
+                    >
+                      <Download className="size-2.5" />
+                      Export
+                    </button>
+                    <button
+                      onClick={() => store.clearMessages(companion.id)}
+                      className="flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-secondary/30 text-[9px] text-muted-foreground hover:border-destructive/30 hover:text-destructive hover:bg-destructive/5 transition-all cursor-pointer"
+                      title="Clear Chat history"
+                    >
+                      <Trash2 className="size-2.5" />
+                      Clear
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
             <div className="flex-1 space-y-3 min-h-0 overflow-y-auto pr-1">
               {messages.map((m) => {
                 const isUser = m.sender === "user"
@@ -323,8 +397,8 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
                         : "mr-auto bg-secondary/80 border border-border text-silver rounded-tl-none"
                     )}
                   >
-                    <p className="whitespace-pre-wrap">{m.text}</p>
-                    <span className="mt-1.5 self-end text-[9px] text-muted-foreground font-mono">
+                    <MarkdownViewer text={m.text} />
+                    <span className="mt-1.5 self-end text-[8px] text-muted-foreground font-mono">
                       {new Date(m.timestamp).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -333,8 +407,14 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
                   </div>
                 )
               })}
+              {isStreaming && (
+                <div className="mr-auto bg-secondary/80 border border-border text-silver rounded-tl-none rounded-2xl p-3 text-xs leading-relaxed max-w-[85%]">
+                  <MarkdownViewer text={streamingText} />
+                </div>
+              )}
               {isTyping && (
                 <div className="mr-auto bg-secondary/50 border border-border rounded-2xl rounded-tl-none p-3 text-xs text-muted-foreground flex gap-1.5 items-center">
+                  <span className="text-[9px] text-muted-foreground mr-1 animate-pulse font-mono">AI is typing...</span>
                   <span className="size-1.5 rounded-full bg-primary animate-bounce" />
                   <span className="size-1.5 rounded-full bg-primary animate-bounce delay-100" />
                   <span className="size-1.5 rounded-full bg-primary animate-bounce delay-200" />
@@ -475,7 +555,25 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
         {activeTab === "alarms" && (
           <div className="space-y-4">
             <form onSubmit={handleAddAlarm} className="space-y-3 bg-secondary/30 border border-border rounded-xl p-3">
-              <h3 className="text-xs font-semibold text-foreground">Set Somatic Alarm</h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-foreground">
+                  {editingAlarmId ? "Edit Somatic Alarm" : "Set Somatic Alarm"}
+                </h3>
+                {editingAlarmId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingAlarmId(null)
+                      setAlarmTime("08:00")
+                      setAlarmLabel("")
+                      setAlarmDays(["Mon", "Tue", "Wed", "Thu", "Fri"])
+                    }}
+                    className="text-[9px] text-muted-foreground hover:text-foreground underline cursor-pointer"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
               <div className="flex gap-2">
                 <input
                   type="time"
@@ -492,6 +590,31 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
                   className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/60"
                 />
               </div>
+
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAlarmDays(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])}
+                  className="px-2 py-0.5 border border-border rounded text-[9px] text-silver hover:bg-secondary/40 cursor-pointer"
+                >
+                  Daily
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlarmDays(["Mon", "Tue", "Wed", "Thu", "Fri"])}
+                  className="px-2 py-0.5 border border-border rounded text-[9px] text-silver hover:bg-secondary/40 cursor-pointer"
+                >
+                  Weekdays
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlarmDays(["Sat", "Sun"])}
+                  className="px-2 py-0.5 border border-border rounded text-[9px] text-silver hover:bg-secondary/40 cursor-pointer"
+                >
+                  Weekends
+                </button>
+              </div>
+
               <div className="flex flex-wrap gap-1">
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => {
                   const selected = alarmDays.includes(day)
@@ -501,7 +624,7 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
                       type="button"
                       onClick={() => toggleDay(day)}
                       className={cn(
-                        "flex-1 py-1 rounded border text-[9px] transition-all font-semibold",
+                        "flex-1 py-1 rounded border text-[9px] transition-all font-semibold cursor-pointer",
                         selected
                           ? "border-primary bg-primary/20 text-primary"
                           : "border-border text-muted-foreground bg-background hover:border-primary/45"
@@ -515,9 +638,9 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/80 transition-colors"
+                  className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/80 transition-colors cursor-pointer"
                 >
-                  Create Alarm
+                  {editingAlarmId ? "Save Alarm" : "Create Alarm"}
                 </button>
               </div>
             </form>
@@ -540,9 +663,21 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
                         <span className="font-mono text-base font-bold text-foreground">{alarm.time}</span>
                         <span className="text-[10px] text-silver font-semibold">{alarm.label}</span>
                       </div>
-                      <p className="text-[9px] text-muted-foreground">{alarm.days.join(", ")}</p>
+                      <p className="text-[9px] text-muted-foreground">{alarm.days.length === 7 ? "Daily" : alarm.days.length === 0 ? "Once" : alarm.days.join(", ")}</p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setEditingAlarmId(alarm.id)
+                          setAlarmTime(alarm.time)
+                          setAlarmLabel(alarm.label)
+                          setAlarmDays(alarm.days)
+                        }}
+                        className="p-1 text-muted-foreground hover:text-primary rounded-md hover:bg-primary/10 transition-colors cursor-pointer"
+                        title="Edit alarm"
+                      >
+                        <Edit2 className="size-3.5" />
+                      </button>
                       <button
                         onClick={() => store.toggleAlarm(alarm.id)}
                         className={cn(
@@ -559,7 +694,7 @@ export function ChatDrawer({ companion, onClose }: ChatDrawerProps) {
                       </button>
                       <button
                         onClick={() => store.deleteAlarm(alarm.id)}
-                        className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-destructive/10 transition-colors"
+                        className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-destructive/10 transition-colors cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                       </button>

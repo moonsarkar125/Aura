@@ -6,18 +6,29 @@ import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { TrackerCard as TrackerCardType } from "@/lib/aura-data"
 
+import { useAuraStore } from "@/lib/aura-store"
+
 export function TrackerCard({ card }: { card: TrackerCardType }) {
+  const store = useAuraStore()
   const [items, setItems] = useState(card.checklist)
   const [pulse, setPulse] = useState(false)
 
   const pct = Math.min(100, Math.round((card.current / card.total) * 100))
 
   function toggle(index: number) {
+    const targetItem = items[index]
+    const willBeDone = !targetItem.done
+
     setItems((prev) =>
       prev.map((item, i) =>
-        i === index ? { ...item, done: !item.done } : item,
+        i === index ? { ...item, done: willBeDone } : item,
       ),
     )
+    
+    if (willBeDone) {
+      store.addXp(card.xpPerLog)
+    }
+
     setPulse(true)
     window.setTimeout(() => setPulse(false), 500)
   }
