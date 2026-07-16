@@ -1,9 +1,64 @@
+export type CustomCharacter = {
+  id: string
+  name: string
+  directive: string
+  greeting: string
+  useCase: "diary" | "alarm" | "reminder" | "notes" | string
+  vibe: string
+  accent: string
+  isPublic: boolean
+  syncCount: number
+  createdAt: number
+}
+
+export type ChatMessage = {
+  id: string
+  sender: "user" | "companion"
+  text: string
+  timestamp: number
+}
+
+export type DiaryEntry = {
+  id: string
+  characterId: string
+  date: number
+  title: string
+  content: string
+  mood?: string
+}
+
+export type Alarm = {
+  id: string
+  characterId: string
+  time: string
+  label: string
+  active: boolean
+  days: string[]
+}
+
+export type Reminder = {
+  id: string
+  characterId: string
+  text: string
+  time: string
+  completed: boolean
+}
+
+export type Note = {
+  id: string
+  characterId: string
+  title: string
+  content: string
+  updatedAt: number
+}
+
 export type FilterId =
   | "all"
   | "routine"
   | "manga"
   | "anime"
   | "social"
+
 
 export const filters: { id: FilterId; label: string }[] = [
   { id: "all", label: "All" },
